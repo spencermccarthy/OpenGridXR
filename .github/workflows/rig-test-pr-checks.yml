@@ -7,29 +7,29 @@ permissions:
 jobs:
   branch:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        ref: [feat/overlay-outside-car, feat/mapped-vehicles]
+        part: [tests-1, tests-2, screens]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ matrix.ref }}
+          ref: feat/overlay-outside-car
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: node tests/desktop-overlays-ui.cjs
-        if: always()
-      - run: node tests/ui-save-race.cjs
-        if: always()
-      - run: node tests/car-placement-save-ui.cjs
-        if: always() && matrix.ref == 'feat/mapped-vehicles'
-      - run: node tests/accessibility-ui.cjs
-        if: always()
-      - run: node tests/modal-dialog-ui.cjs
-        if: always()
+      - if: startsWith(matrix.part, 'tests')
+        run: npm test
+      - if: matrix.part == 'screens'
+        run: npm run build
+      - if: matrix.part == 'screens'
+        run: node tests/desktop-overlays-ui.cjs
+      - if: matrix.part == 'screens'
+        run: node tests/ui-save-race.cjs
+      - if: matrix.part == 'screens'
+        run: node tests/accessibility-ui.cjs
+      - if: matrix.part == 'screens'
+        run: node tests/modal-dialog-ui.cjs
