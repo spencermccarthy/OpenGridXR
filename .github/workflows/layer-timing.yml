@@ -1,0 +1,40 @@
+name: Layer timing
+on:
+  push:
+    branches: [rig-test/layer-timing]
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - shell: pwsh
+        run: |
+          cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build native/build --config Release --parallel 4 --target opengrid-context-protection-tests opengrid-overlay-renderer-tests opengrid-inactive-path-tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir native/build -C Release --output-on-failure -R "^native-(context-protection|inactive-paths)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $t = Get-ChildItem native/build -Recurse -Filter opengrid-context-protection-tests.exe | Select-Object -First 1
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item $t.FullName out/
+          Get-ChildItem native/build -Recurse -Filter opengrid-overlay-renderer-tests.exe | Select-Object -First 1 | Copy-Item -Destination out/
+          & $t.FullName --benchmark-warp
+          "== the same test on Dan's layer must fail"
+          git checkout e5f97ba29784b2c9ce9a459abf11a4c4ed47d45c -- native/src/layer.cpp
+          cmake --build native/build --config Release --parallel 4 --target opengrid-context-protection-tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $t.FullName
+          if ($LASTEXITCODE -eq 0) { "the test did not catch the original"; exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: layer-timing
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
