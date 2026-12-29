@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, rig-test/d3d11-lock-build]
   pull_request:
 permissions:
   contents: read
