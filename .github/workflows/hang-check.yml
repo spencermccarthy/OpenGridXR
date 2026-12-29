@@ -1,0 +1,42 @@
+name: Hang check
+on:
+  push:
+    branches: [rig-test/hang-check]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2]
+        include-ref: [{name: dan, sha: e5f97ba29784b2c9ce9a459abf11a4c4ed47d45c}, {name: ours, sha: 963fefda26086d39946252a987b3fae95a0d78e1}]
+    name: ${{ matrix.include-ref.name }} ${{ matrix.copy }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ matrix.include-ref.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --win dir --publish never
+      - shell: pwsh
+        run: |
+          $env:OPENGRIDXR_TEST_EXE = (Resolve-Path "release/*/win-unpacked/OpenGrid XR.exe").Path
+          $end = (Get-Date).AddMinutes(9)
+          $n = 0
+          while ((Get-Date) -lt $end) {
+            foreach ($t in 'color-correction-ui','full-visor-ui') {
+              $n++
+              $p = Start-Process node -ArgumentList "tests/$t.cjs" -PassThru -NoNewWindow -RedirectStandardOutput "$t.out" -RedirectStandardError "$t.err"
+              $null = $p.Handle
+              if ($p.WaitForExit(75000)) { "RESULT $n $t exit $($p.ExitCode)"; if ($p.ExitCode) { Get-Content "$t.err" -TotalCount 6 } }
+              else { "RESULT $n $t HUNG"; Get-Content "$t.out","$t.err" -TotalCount 6; taskkill /T /F /PID $p.Id | Out-Null; Get-Process 'OpenGrid XR' -ErrorAction SilentlyContinue | Stop-Process -Force }
+            }
+          }
+          exit 0
