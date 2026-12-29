@@ -317,6 +317,8 @@ Sample IRacingDecoder::read(const Memory &memory){
             d.flags.red=bool(f&16);d.flags.black=bool(f&(65536|131072));
         }
         if(!p.find("Speed")&&!p.find("RPM"))return fail(ReadStatus::Invalid,"missing-telemetry-channels");
+        // Rig test only: out of the car, report no car so overlays use their default placement.
+        if(d.inCar&&!*d.inCar){d.carId.reset();d.carName.reset();}
         return result;
     }return fail(ReadStatus::Busy,"snapshot-changing");
 }
