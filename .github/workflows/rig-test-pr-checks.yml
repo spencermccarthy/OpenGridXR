@@ -1,0 +1,35 @@
+name: Rig test pull request branches
+on:
+  push:
+    branches: [rig-test/pr-checks]
+permissions:
+  contents: read
+jobs:
+  branch:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [feat/overlay-outside-car, feat/mapped-vehicles]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: node tests/desktop-overlays-ui.cjs
+        if: always()
+      - run: node tests/ui-save-race.cjs
+        if: always()
+      - run: node tests/car-placement-save-ui.cjs
+        if: always() && matrix.ref == 'feat/mapped-vehicles'
+      - run: node tests/accessibility-ui.cjs
+        if: always()
+      - run: node tests/modal-dialog-ui.cjs
+        if: always()
