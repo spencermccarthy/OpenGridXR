@@ -1,0 +1,30 @@
+name: Rig test telemetry helper
+on:
+  push:
+    branches: ['rig-test/**']
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S native/telemetry -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 4
+          exit $LASTEXITCODE
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Hash
+        shell: pwsh
+        run: (Get-FileHash build/Release/OpenGridXR-Telemetry.exe).Hash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telemetry-helper
+          path: build/Release/OpenGridXR-Telemetry.exe
+          if-no-files-found: error
+          retention-days: 14
